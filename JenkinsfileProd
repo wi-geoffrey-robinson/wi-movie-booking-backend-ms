@@ -1,0 +1,211 @@
+def serviceNamespace = ''
+def helmConfigValues = ''
+def allowBuild = true
+
+pipeline {
+  agent any
+
+  parameters {
+        choice(name: 'environment', description: 'Type of environment to build', choices: ['Prod', 'Beta', 'QA'])
+        booleanParam(defaultValue: true, description: 'Should Deploy', name: 'deploy')
+    }
+    stages {
+      stage('Initialize') {
+        steps {
+          echo 'experimental'
+          script {
+                switch (params.environment) {
+                            case 'Prod':
+                                echo "Prod env selected"
+                                serviceNamespace = 'experimental'
+                                helmConfigValues = 'prod_values.yml'
+                                allowBuild = env.BRANCH_NAME == 'master'
+                                break
+                            case 'Beta':
+                                echo "Beta env selected"
+                                serviceNamespace = 'experimental-beta'
+                                helmConfigValues = 'beta_values.yml'
+                                break
+                            case 'QA':
+                                echo "QA env selected"
+                                serviceNamespace = 'experimental-qa'
+                                helmConfigValues = 'coverage_values.yml'
+                                break
+                }
+          }
+        }
+      }
+
+      stage('Mypy static type checking') {
+          agent {
+              dockerfile {
+                  filename 'build/DockerfileMypy'
+                  args '--user root'
+              }
+          }
+          steps {
+              dir(path: '.') {
+                  script {
+                      sh """
+                          set +x
+                          python3 ./build/check-mypy.py
+                      """
+                  }
+              }
+          }
+      }
+
+    
+
+      stage('Check valid yaml'){
+           steps {
+               dir(path: '.') {
+                   script {
+                       sh """
+                           set +x
+                           python3 ./build/check-yaml.py ${helmConfigValues}
+                       """
+                   }
+               }
+           }
+      }
+
+      stage('Run Helm Lint') {
+        steps {
+          dir(path: './build') {
+            sh """
+               set +x
+               helm template ${serviceNamespace} workindia/workindia-microservice -f ${helmConfigValues} --dry-run --output-dir release-name
+            """
+          }
+        }
+      }
+
+      stage('Build') {
+        steps {
+          dir(path: '.') {
+            sh 'chmod u+x ./build/build.sh'
+            sh "./build/build.sh production ${env.BUILD_TIMESTAMP}"
+          }
+        }
+      }
+
+      stage('Run Deployment Script') {
+        environment {
+          auth_token = credentials('Consul-KV-read-access')
+        }
+        when {
+            expression {
+                def valid = params.environment != '' && serviceNamespace != '' && helmConfigValues != '' && allowBuild && params.deploy == true
+                if (!valid) {
+                    error("Deployment conditions not met. Exiting pipeline.")
+                }
+                return valid
+            }
+        }
+        steps {
+          script {
+            dir(path: './build') {
+              sh """
+                KUBECONFIG=/home/ubuntu/.kube/wi-prod-candidate-v2-config helm upgrade ${serviceNamespace} workindia/workindia-microservice \
+                  --install \
+                  --namespace  default \
+                  --values     ${helmConfigValues} \
+                  --version    3.0.0 \
+                  --set        image.tag=${env.BUILD_TIMESTAMP} \
+                  --set        CONSUL_TOKEN=${auth_token}
+              """
+
+              if (false) {
+                sh """
+                  KUBECONFIG=/home/ubuntu/.kube/wi-prod-candidate-v2-config helm upgrade statsd prometheus-community/prometheus-statsd-exporter \
+                    --install \
+                    --namespace  ${serviceNamespace} \
+                    --values     statsd-values.yml \
+                    --version    0.6.0
+                """
+              }
+            }
+          }
+        }
+        post{
+          always{
+            script{
+            def jiraEnvironment = (params.environment == 'Prod') ? 'production' : (params.environment == 'QA') ? 'qa' : 'beta'
+            jiraSendDeploymentInfo environmentId: 'production', environmentName: jiraEnvironment, environmentType: 'production', site: 'workindia-tech.atlassian.net'
+            }
+          }
+        }
+      }
+
+      stage('Create Service Account') {
+
+      when {
+          expression {
+              (params.environment == 'Prod' && env.BRANCH_NAME == 'master') || (params.environment == 'Beta') || (params.environment == 'QA')
+          }
+      }
+
+      steps {
+        dir(path: './build') {
+          sh 'chmod u+x ./createserviceaccount.sh'
+          sh "./createserviceaccount.sh ${params.environment}"
+          sh "sleep 60"
+        }
+      }
+     }
+
+      stage('Enable coverage service on QA') {
+
+        when {
+            expression {
+                params.environment == 'QA'
+            }
+        }
+
+        steps {
+
+            build(job: '../enable_code_coverage/master', parameters: [
+                string(name: 'k8_cluster', value: 'wi-prod-candidate-v2'),
+                string(name: 'code_cov_namespace', value: "${serviceNamespace}"),
+                string(name: 'code_cov_deployment_name', value: "${serviceNamespace}-api"),
+                string(name: 'service_port', value: '3000'),
+                ])
+        }
+      }
+
+        stage('Notification for Build') {
+            steps {
+                wrap([$class: 'BuildUser']) {
+                    script {
+                       def slackChannel = ''
+                       def commitMessage = sh(script: 'git log -1 --pretty=%B', returnStdout: true).trim()
+                       switch (params.environment) {
+                                case 'Beta':
+                                    echo "Setting Slack Channel for Beta"
+                                    slackChannel = '#beta-environment-updates'
+                                    break
+                                case 'QA':
+                                    echo "Setting Slack Channel for QA"
+                                    slackChannel = '#qa-environment-updates'
+                                    break
+                                case 'Prod':
+                                    echo "Setting Slack Channel for Prod"
+                                    slackChannel = '#production-environment-updates'
+                                    break
+                       }
+                        echo "${params.environment} Environment Build Notification"
+                        slackSend(channel: "${slackChannel}",
+                                  color: '#FFA500',
+                                  message: ":rocket: *Deployment Notification!* \n\n" +
+                                           "*Job:* ${env.JOB_NAME} \n\n" +
+                                           "*Deployed By:* ${BUILD_USER} \n\n" +
+                                           "*Status:* Deployment completed successfully! :tada: \n\n" +
+                                           "*Details:* ${commitMessage}\n\n" +
+                                           "*Build URL:* ${env.BUILD_URL}")
+                    }
+                }
+            }
+        }
+    }
+  }

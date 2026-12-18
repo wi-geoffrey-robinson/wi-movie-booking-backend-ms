@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+
+message_file="$1"
+commitname=$(cat "$message_file")
+
+regex="^[A-Z]+-[0-9]+ .+"
+
+message="ERROR : The above commit message violates the WI branch naming rules."
+warning="PLEASE AMEND YOUR COMMIT MESSAGE."
+message1="Refer the proper guidlines : "
+link="https://workindia-tech.atlassian.net/wiki/spaces/SDEGuide/pages/1431502898/Contribution+Guidelines+Naming+branches+commits+and+PRs"
+
+
+if ! [[ "$commitname" =~ $regex ]]; then
+  echo "$commitname"
+  echo "$message"
+  echo ""
+  echo "$warning"
+  echo ""
+  echo "$message1"
+  echo "$link"
+  exit 1
+fi

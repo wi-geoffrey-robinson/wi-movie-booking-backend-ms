@@ -1,0 +1,51 @@
+## Application Name is a required field
+##
+applicationName: wi-experimental-ms-qa
+
+## Owner of the Microservice
+##
+owner: "wi-geoffrey-robinson"
+ownerEmail: "geoffrey.robinson@workindia.in"
+
+iamRole: true
+
+## Docker Image
+##
+image:
+  repository: application/wi-experimental-ms
+  tag: nil
+
+## List of Deployments and its properties
+## for api, kafka consumers, celery workers, etc.
+##
+deployments:
+  - name: "api"
+    replicas: 1
+    args:
+      - bash
+      - -c
+      - sleep 3000000
+    env:
+      - name: DJANGO_SETTINGS_MODULE
+        value: "wi-experimental-ms.settings.beta"
+      - name: CONSUL_KEY
+        value: "wi-experimental-ms/qa"
+
+    prometheus:
+      path: /statsd/metrics
+      port: "9102"
+
+    statsd: true
+
+    service:
+      port: 3000
+
+    ingress:
+      hosts:
+        - host: api-beta.workindia.in
+          paths:
+            - /api/experimental/
+
+statsd:
+  udpPort: 9125
+  mappingConfig: "mappings:\n  - match: (.*)\\.gunicorn\\.request\\.status\\.(.*)\n    match_type: regex\n    help: \"http response code\"\n    name: \"http_response_code\"\n    labels:\n      status: \"$2\"\n      application: \"$1\""

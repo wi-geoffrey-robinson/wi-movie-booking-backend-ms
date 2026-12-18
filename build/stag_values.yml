@@ -1,0 +1,88 @@
+# experimental API Deployment
+## Application Name is a required field
+##
+applicationName: experimental
+
+## Owner of the Microservice
+##
+owner: "wi-geoffrey-robinson"
+ownerEmail: "geoffrey.robinson@workindia.in"
+
+## Docker Image
+##
+image:
+  repository: application/wi-experimental-ms
+  tag: nil
+
+## List of Deployments and its properties
+## for api, kafka consumers, celery workers, etc.
+##
+deployments:
+  - name: "experimental"
+    replicas: 1
+    containers:
+      - name: experimental
+        args:
+          - bash
+          - -c
+          - gunicorn wi-experimental-ms.wsgi -b 0.0.0.0:3000 --workers 1 --timeout 300 --log-level debug
+        env:
+          - name: FLAVOUR
+            value: "stag"
+          - name: CONSUL_HOST
+            value: "consul-headless.default"
+          - name: CONSUL_PORT
+            value: "8500"
+          - name: DJANGO_SETTINGS_MODULE
+            value: "wi-experimental-ms.settings.staging"
+          - name: CONSUL_KEY
+            value: "wi-experimental-ms/staging"
+        resources:
+          limits:
+            cpu: "500m"
+            memory: "1000Mi"
+          requests:
+            cpu: "250m"
+            memory: "100Mi"
+        lifecycle:
+          postStart:
+            exec:
+              command:
+                - bash
+                - -c
+                - |
+                  #!/bin/bash
+                  cd /src/
+                  python3 manage.py collectstatic --noinput
+        restartPolicy: Always
+
+    service:
+      port: 3000
+
+  # Added consumers here
+  # - name: ""
+  #   replicas: 1
+  #   containers:
+  #     - name: {consumer_name}
+  #       args:
+  #         - bash
+  #         - -c
+  #         - python3 manage.py {consumer_name}
+  #       env:
+  #         - name: FLAVOUR
+  #           value: "stag"
+  #         - name: CONSUL_HOST
+  #           value: "consul-headless.default"
+  #         - name: CONSUL_PORT
+  #           value: "8500"
+  #         - name: DJANGO_SETTINGS_MODULE
+  #           value: "wi-experimental-ms.settings.staging"
+  #         - name: CONSUL_KEY
+  #           value: "wi-experimental-ms/staging"
+  #       resources:
+  #         limits:
+  #           cpu: "500m"
+  #           memory: "500Mi"
+  #         requests:
+  #           cpu: "50m"
+  #           memory: "100Mi"

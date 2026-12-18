@@ -1,0 +1,82 @@
+[tool.black]
+line-length = 79
+include = '\.pyi?$'
+exclude = '''
+(
+  \.git
+| \.hg
+| \.mypy_cache
+| \.tox
+| \.venv
+| venv
+| venv36
+| _build
+| buck-out
+| build
+| dist
+| migrations
+)
+'''
+
+[tool.flake8]
+max-line-length = 79
+max-complexity = 10
+ignore = ["E501", "C901", "W503", "W504", "E203"]
+exclude = [
+  ".git",
+  ".hg",
+  ".mypy_cache",
+  ".tox",
+  ".venv",
+  "venv",
+  "venv36",
+  "_build",
+  "buck-out",
+  "build",
+  "dist",
+  "migrations",
+]
+per-file-ignores = [
+  "**/__init__.py:F401,W391",
+  "**/settings/*.py:F401,F403,F405",
+  "**/urls.py:F403,F405",
+  "**/aws/__init__.py:F401,F403",
+]
+
+[tool.mypy]
+# Ensure consistent typing behavior across environments
+python_version = "3.10"
+
+# --- Output/ergonomics
+pretty = true                 # nicer, multi-line error formatting
+show_error_codes = true       # e.g., [arg-type]; helps searching docs/ignores
+# --- Third-party libs often lack stubs; keep this true until you add stubs.
+disable_error_code = ["import-untyped"]
+# --- Strictness (good defaults for NEW code)
+disallow_untyped_defs = true       # require type hints on all functions
+disallow_incomplete_defs = true    # no partially-typed signatures
+no_implicit_optional = true        # force explicit Optional[...] / T | None
+warn_return_any = true             # flag functions that return Any
+warn_unused_ignores = true         # clean up stale "# type: ignore"
+warn_redundant_casts = true        # flag useless casts
+warn_unreachable = true            # detect code paths that can never run
+strict_equality = true             # require types to support == / != safely
+implicit_reexport = false          # avoid leaking re-exports' types implicitly
+
+# --- Package configuration
+explicit_package_bases = true       # Treat 'app' as package root for module resolution
+mypy_path = "app"                   # Add 'app' to Python path for module resolution
+# Note: django-stubs plugin disabled as it requires Django initialization which fails
+# in pre-commit environment. Using ignore_missing_imports for local modules instead.
+exclude = [
+    '^app/[^/]*-[^/]*/.*',  # Exclude Django project directories with hyphens
+    '^app/.*/migrations/.*',  # Exclude Django migrations (auto-generated)
+]
+
+# --- Third-party library stubs
+[[tool.mypy.overrides]]
+module = [
+    "rest_framework.*",
+    "pydantic.*",
+]
+ignore_missing_imports = true

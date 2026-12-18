@@ -1,0 +1,162 @@
+services:
+  experimental:
+    platform: linux/amd64
+    image: "wi-experimental-ms:local"
+    container_name: experimental
+    restart: always
+    ports:
+      - "3000:3000" # Django service will be running on port 3000
+      - "5678:5678" # Debugpy will be listening for connections, allowing the VSCode debugger to add breakpoints during execution.
+    command: bash -c "python3 -m debugpy --listen 0.0.0.0:5678 manage.py runserver 0.0.0.0:3000"
+    environment:
+      - KAFKA_BOOTSTRAP_SERVER=kafka:9092
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MONGO_DATABASE_HOST=mongo
+      - MONGO_DATABASE_PORT=27017
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - ES_HOST=elasticsearch
+      - ES_PORT=9200
+      - ES8_HOST=elasticsearch8
+      - ES8_PORT=9200
+      - DJANGO_SETTINGS_MODULE=wi-experimental-ms.settings.development
+    volumes:
+      - ./app:/src
+
+  kafka:
+    image: "apache/kafka:3.7.0"
+    restart: always
+    ports:
+      - "9092:9092"
+    environment:
+      # Single-node KRaft mode (no Zookeeper needed)
+      - KAFKA_NODE_ID=1
+      - KAFKA_PROCESS_ROLES=broker,controller
+      - KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+      - KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1
+      - KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1
+      - KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0
+      - KAFKA_AUTO_CREATE_TOPICS_ENABLE=true
+
+#   mysql:
+#     platform: linux/amd64
+#     image: "472738512112.dkr.ecr.us-east-1.amazonaws.com/data/wi-staging-mysql:default_dataset"
+#     restart: always
+#     ports:
+#       - "3306:3306"
+#     environment:
+#       - MYSQL_DATABASE=WorkIndia
+#       - MYSQL_ROOT_PASSWORD=workindia
+#     volumes:
+#       - "mysql8_data:/var/lib/mysql"
+#     logging:
+#       driver: json-file
+#       options:
+#         max-size: 100m
+#         max-file: "3"
+
+  postgres:
+    image: "postgres:16"
+    restart: always
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_DB=postgres
+      - POSTGRES_PASSWORD=postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: "3"
+
+  elasticsearch:
+    image: "webhippie/elasticsearch:5.6-arm"
+    restart: always
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - "elasticsearch_data:/var/lib/elasticsearch/data"
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+
+  elasticsearch8:
+    image: "elasticsearch:8.3.2"
+    restart: always
+    ports:
+      - '9208:9200'
+      - '9308:9300'
+    volumes:
+      - 'elasticsearch8_data:/usr/share/elasticsearch/data'
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms256m -Xmx256m"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsSL http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=1s || exit 1"]
+      interval: 10s
+      retries: 5
+      start_period: 10s
+      timeout: 5s
+
+  kibana8:
+    image: kibana:8.3.2
+    ports:
+      - "5602:5601"
+    environment:
+      - "ELASTICSEARCH_HOSTS=http://elasticsearch8:9200"
+
+#   mongo:
+#     platform: linux/amd64
+#     image: "472738512112.dkr.ecr.us-east-1.amazonaws.com/data/wi-staging-mongodb:default_dataset"
+#     restart: always
+#     ports:
+#       - 27017:27017
+#     environment:
+#       - EXPERIMENTAL_DOCKER_DESKTOP_FORCE_QEMU=1
+#       - MONGODB_ROOT_PASSWORD=admin
+#       - MONGODB_USERNAME=workindia
+#       - MONGODB_PASSWORD=workindia
+#       - MONGODB_DATABASE=WorkIndia_Staging
+
+  redis:
+    image: "redis:7"
+    command: redis-server --rename-command FLUSHDB "" --rename-command FLUSHALL ""
+    ports:
+      - "6379:6379"
+    volumes:
+      - "redis_data:/data"
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: "3"
+
+volumes:
+  mongodb_data:
+    driver: local
+  mysql_data:
+    driver: local
+  mysql8_data:
+    driver: local
+  redis_data:
+    driver: local
+  postgres_data:
+    driver: local
+  elasticsearch_data:
+    driver: local
+  elasticsearch8_data:
+    driver: local

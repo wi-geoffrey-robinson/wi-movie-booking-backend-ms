@@ -1,0 +1,70 @@
+name: CD - Develop Deploy
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+
+env:
+  ECR_REGISTRY: 472738512112.dkr.ecr.us-east-1.amazonaws.com
+  SERVICE_NAME: wi-experimental-ms
+  DOMAIN_NAME: in.workindia.candidate
+
+jobs:
+  build-and-deploy:
+    if: ${{ github.event.pull_request.merged == true }}
+    runs-on: [aws, self-hosted, Linux, X64, us-east-1, 472738512112]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          clean: true
+          persist-credentials: false
+
+      - name: Build Docker image
+        uses: WorkIndia-Private/wi-gh-actions/docker-buildx@v1
+        with:
+          lang: python
+          version: "3.10"
+          arch: amd64
+          env: develop
+          ecr-registry: ${{ env.ECR_REGISTRY }}
+          project-root: .
+          requirements-path: app/requirements/staging.txt
+          debian-version: bullseye
+          pip-version: "24.0"
+
+      - name: Push to ECR
+        uses: WorkIndia-Private/wi-gh-actions/push-to-ecr@v1
+        id: push
+        with:
+          source-image: ${{ env.DOCKER_BUILDX_IMAGE_NAME }}
+          ecr-registry: ${{ env.ECR_REGISTRY }}
+          service-name: ${{ env.DOMAIN_NAME }}/${{ env.SERVICE_NAME }}
+          env: develop
+
+      - name: Update GitOps values.yaml image tag
+        id: gitops
+        uses: WorkIndia-Private/wi-gh-actions/gitops-update-image-tag@v1
+        with:
+          image-ref: ${{ steps.push.outputs.image-tag }}
+          domain-name: candidate
+          service-type: microservices
+          service-name: ${{ env.SERVICE_NAME }}
+          gh-app-id: ${{ secrets.GH_ACTION_GITOPS_BOT_ID }}
+          gh-app-private-key: ${{ secrets.GH_ACTION_GITOPS_BOT_KEY }}
+
+      - name: Stop container runtime
+        if: always()
+        uses: WorkIndia-Private/wi-gh-actions/container-runtime@v1
+        with:
+          action: stop
+          container-name: ${{ env.DOCKER_BUILDX_IMAGE_NAME }}
+
+      - name: Push notification to Slack
+        if: always()
+        uses: WorkIndia-Private/wi-gh-actions/slack-notifier@v1
+        with:
+          slack-webhook-url: ${{ secrets.DEVELOP_ENVIRONMENT_UPDATES_SLACK_WEBHOOK_URL }}
+          gitops-commit-id: ${{ steps.gitops.outputs.gitops-commit-id }}

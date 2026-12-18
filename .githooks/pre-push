@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+LC_ALL=C
+
+local_branch="$(git rev-parse --abbrev-ref HEAD)"
+
+valid_branch_regex="^(feature|bugfix|hotfix|rollout|revert|patch)\/[A-Z]+-[0-9]{1,5}-[a-z0-9._-]+$"
+
+message="ERROR : The branch name violates the WI branch naming rules."
+warning="PLEASE RENAME YOUR BRANCH."
+message1="Refer the proper guidlines : "
+link="https://workindia-tech.atlassian.net/wiki/spaces/SDEGuide/pages/1431502898/Contribution+Guidelines+Naming+branches+commits+and+PRs"
+
+if [[ ! $local_branch =~ $valid_branch_regex ]]
+then
+    echo "$message"
+    echo ""
+    echo "$warning"
+    echo ""
+    echo "$message1"
+    echo "$link"
+    exit 1
+fi
+
+exit 0

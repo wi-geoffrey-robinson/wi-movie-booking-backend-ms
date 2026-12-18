@@ -1,0 +1,25 @@
+# Lightweight container for mypy checking
+FROM python:3.10-slim
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONIOENCODING=UTF-8
+
+# Install git (required for mypy script to find changed files)
+RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
+
+# Configure git to trust Jenkins workspace directories only
+RUN git config --global --add safe.directory '/var/lib/jenkins/workspace/*'
+
+# Install only essential packages for mypy
+RUN pip install --no-cache-dir \
+    mypy==1.10.0 \
+    typing-extensions \
+    "pydantic>=1.10.0,<2.0.0"
+
+# Set working directory
+WORKDIR /src
+COPY . ./
+
+# Default command
+CMD ["/bin/bash"]

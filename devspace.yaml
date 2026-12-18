@@ -1,0 +1,38 @@
+version: v2beta1
+name: experimental
+
+pipelines:
+  deploy:
+    run: |-
+      run_dependencies --all                            # 1. Deploy any projects this project needs (see "dependencies")
+      ensure_pull_secrets --all                         # 2. Ensure pull secrets
+      build_images --all -t $(git describe --always)    # 3. Build, tag (git commit hash) and push all images (see "images")
+      create_deployments --all                          # 4. Deploy Helm charts and manifests specfied as "deployments"
+  dev:
+    run: |-
+      run_dependencies --all       # 1. Deploy any projects this project needs (see "dependencies")
+      ensure_pull_secrets --all    # 2. Ensure pull secrets
+      create_deployments --all     # 3. Deploy Helm charts and manifests specfied as "deployments"
+      start_dev app                # 4. Start dev mode "app" (see "dev" section)
+
+
+deployments:
+  app:
+    kubectl:
+      manifests:
+        - build/devspace_k8.yml
+
+dev:
+  app:
+    labelSelector:
+      name: experimental
+    sync:
+    - path: ./app:./
+      excludePaths:
+      - __pycache__/
+      # uploadExcludeFile: .gitignore
+    ports:
+      - port: "3000:3000"
+      - port: "5678:5678"
+    open:
+      - url: http://api.__namespace__.staging-k8.wrkind.com/api/experimental/health/

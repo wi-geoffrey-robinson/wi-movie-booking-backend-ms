@@ -1,0 +1,106 @@
+# experimental API Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: experimental
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      name: experimental
+  template:
+    metadata:
+      labels:
+        name: experimental
+    spec:
+      containers:
+        - args:
+            - bash
+            - -c
+            - python3 -m debugpy --listen 0.0.0.0:5678 manage.py runserver 0.0.0.0:3000
+          env:
+            - name: FLAVOUR
+              value: "stag"
+            - name: CONSUL_HOST
+              value: "consul-headless.default"
+            - name: CONSUL_PORT
+              value: "8500"
+            - name: DJANGO_SETTINGS_MODULE
+              value: "wi-experimental-ms.settings.staging"
+            - name: CONSUL_KEY
+              value: "wi-experimental-ms/staging"
+          image: 472738512112.dkr.ecr.us-east-1.amazonaws.com/application/wi-experimental-ms:devspace-__namespace__
+          imagePullPolicy: Always
+          name: experimental
+      restartPolicy: Always
+---
+# experimental Consumer/Celery Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: experimental-consumer
+spec:
+  selector:
+    matchLabels:
+      name: experimental-consumer
+  template:
+    metadata:
+      labels:
+        name: experimental-consumer
+    spec:
+      containers:
+        - args:
+            - bash
+            - -c
+            #- TODO: Add consumer/celery command
+          env:
+            - name: FLAVOUR
+              value: "stag"
+            - name: CONSUL_HOST
+              value: "consul-headless.default"
+            - name: CONSUL_PORT
+              value: "8500"
+            - name: DJANGO_SETTINGS_MODULE
+              value: "wi-experimental-ms.settings.staging"
+            - name: CONSUL_KEY
+              value: "wi-experimental-ms/staging"
+          image: 472738512112.dkr.ecr.us-east-1.amazonaws.com/application/wi-experimental-ms:devspace-__namespace__
+          imagePullPolicy: Always
+          name: experimental-consumer-1
+          resources: { }
+
+        - args:
+            - bash
+            - -c
+            #- TODO: Add consumer/celery command
+          env:
+            - name: FLAVOUR
+              value: "stag"
+            - name: CONSUL_HOST
+              value: "consul-headless.default"
+            - name: CONSUL_PORT
+              value: "8500"
+            - name: DJANGO_SETTINGS_MODULE
+              value: "wi-experimental-ms.settings.staging"
+            - name: CONSUL_KEY
+              value: "wi-experimental-ms/staging"
+          image: 472738512112.dkr.ecr.us-east-1.amazonaws.com/application/wi-experimental-ms:devspace-__namespace__
+          imagePullPolicy: Always
+          name: experimental-consumer-2
+          resources: { }
+
+      restartPolicy: Always
+---
+# experimental Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: experimental
+spec:
+  type: NodePort
+  ports:
+    - name: "3000"
+      port: 3000
+      targetPort: 3000
+  selector:
+    name: experimental

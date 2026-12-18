@@ -1,0 +1,75 @@
+## Application Name is a required field
+##
+applicationName: wi-experimental-ms
+
+## Owner of the Microservice
+##
+owner: "wi-geoffrey-robinson"
+ownerEmail: "geoffrey.robinson@workindia.in"
+
+## Docker Image
+##
+image:
+  repository: application/wi-experimental-ms
+  tag: nil
+
+## List of Deployments and its properties
+## for api, kafka consumers, celery workers, etc.
+##
+deployments:
+  - name: "api"
+    replicas: 3
+    args:
+      - bash
+      - -c
+      - gunicorn wi-experimental-ms.wsgi -b 0.0.0.0:3000 --workers 1 --threads 3 --limit-request-line 4094 --limit-request-fields 100 --timeout 300 --log-level debug
+    env:
+      - name: DJANGO_SETTINGS_MODULE
+        value: "wi-experimental-ms.settings.production"
+      - name: CONSUL_KEY
+        value: "wi-experimental-ms/production"
+    tolerations:
+      - key: workindia.in/node-role
+        operator: Equal
+        value: web
+        effect: NoSchedule
+    nodeSelector:
+      workindia.in/node-role: web
+
+    prometheus:
+      path: /statsd/metrics
+      port: "9102"
+
+    statsd: true
+
+    service:
+      port: 3000
+
+    ingress:
+      hosts:
+        - host: api.workindia.in
+          paths:
+            - /api/experimental/
+
+  - name: "consumer"
+    replicas: 1
+    args:
+      - bash
+      - -c
+      #- TODO: Add consumer/celery command
+    env:
+      - name: DJANGO_SETTINGS_MODULE
+        value: "wi-experimental-ms.settings.production"
+      - name: CONSUL_KEY
+        value: "wi-experimental-ms/production"
+    tolerations:
+      - key: workindia.in/node-role
+        operator: Equal
+        value: worker
+        effect: NoSchedule
+    nodeSelector:
+      workindia.in/node-role: worker
+
+statsd:
+  udpPort: 9125
+  mappingConfig: "mappings:\n  - match: (.*)\\.gunicorn\\.request\\.status\\.(.*)\n    match_type: regex\n    help: \"http response code\"\n    name: \"http_response_code\"\n    labels:\n      status: \"$2\"\n      application: \"$1\""

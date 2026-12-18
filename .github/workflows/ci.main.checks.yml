@@ -1,0 +1,53 @@
+name: CI Checks - Main
+
+on:
+  pull_request:
+    branches: [main]
+
+env:
+  ECR_REGISTRY: 867657578464.dkr.ecr.us-east-1.amazonaws.com
+  BASE_BRANCH: main
+
+jobs:
+  ci-checks:
+    runs-on: ["aws", "self-hosted", "Linux", "X64", "us-east-1", "867657578464"]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Build Docker image
+        uses: WorkIndia-Private/wi-gh-actions/docker-buildx@v1
+        with:
+          lang: python
+          version: "3.10"
+          arch: amd64
+          env: prod
+          ecr-registry: ${{ env.ECR_REGISTRY }}
+          requirements-path: app/requirements/production.txt
+          debian-version: bullseye
+          pip-version: "24.0"
+          project-root: .
+
+      - name: Start container runtime
+        uses: WorkIndia-Private/wi-gh-actions/container-runtime@v1
+        with:
+          action: start
+          image: ${{ env.DOCKER_BUILDX_IMAGE_NAME }}
+          container-name: wi-experimental-ms-${{ github.run_id }}
+
+      - name: Run merge checks
+        uses: WorkIndia-Private/wi-gh-actions/merge-checks@v1
+        with:
+          python: true
+          node: false
+          run-type-check: false
+          base-branch: ${{ env.BASE_BRANCH }}
+          test-path: app/
+          pytest: false
+
+      - name: Stop container runtime
+        if: always()
+        uses: WorkIndia-Private/wi-gh-actions/container-runtime@v1
+        with:
+          action: stop
+          container-name: wi-experimental-ms-${{ github.run_id }}

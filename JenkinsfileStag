@@ -1,0 +1,80 @@
+def response = 'None'
+
+pipeline {
+    agent any
+    parameters {
+        string(name: 'namespace', defaultValue: '', description: 'Enter Your Name')
+    }
+
+    stages {
+        stage('Initialize') {
+            steps {
+                echo 'experimental MS'
+            }
+        }
+
+        stage('Mypy static type checking') {
+            steps {
+                dir(path: '.') {
+                    script {
+                        sh """
+                            set +x
+                            python3 ./build/check-mypy.py
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir(path: '.') {
+                    sh 'chmod u+x ./build/build.sh'
+                    sh "./build/build.sh staging ${params.namespace} ${env.BUILD_NUMBER}"
+                }
+            }
+            post {
+                always {
+                    jiraSendBuildInfo site: 'workindia-tech.atlassian.net'
+                }
+            }
+        }
+
+        stage('Run Deployment Script') {
+            steps {
+                dir(path: './build') {
+                        script {
+                            retry(10) { // Retry up to 10 times
+                                try {
+                                    // Annotating namespace and Helm upgrade
+                                    sh """
+                                        kubectl annotate namespace ${params.namespace} meta.helm.sh/release-name=wi-experimental-ms --overwrite
+                                        kubectl annotate namespace ${params.namespace} meta.helm.sh/release-namespace=${params.namespace} --overwrite
+                                        kubectl label namespace ${params.namespace} app.kubernetes.io/managed-by=Helm --overwrite
+                                        helm upgrade wi-experimental-ms workindia-staging-helm/workindia-staging-helm \
+                                            --install \
+                                            --namespace ${params.namespace} \
+                                            --values stag_values.yml \
+                                            --version 0.1.0 \
+                                            --set image.tag=staging-${params.namespace}-${env.BUILD_NUMBER} \
+                                            --set applicationName=${params.namespace}
+                                    """
+                                    } catch (Exception e) {
+                                        echo "Error occurred: ${e.getMessage()}"
+                                        sleep(time: 10, unit: 'SECONDS')
+                                        throw e
+                                }
+                            }
+                        }
+                }
+            }
+            post {
+                always {
+                    script {
+                        jiraSendDeploymentInfo environmentId: 'staging', environmentName: params.namespace, environmentType: 'staging', site: 'workindia-tech.atlassian.net'
+                    }
+                }
+            }
+        }
+    }
+}
