@@ -185,10 +185,8 @@ class Show(models.Model):
 
 class Booking(models.Model):
     class Status(models.TextChoices):
-        PENDING = "PENDING", "Pending"
+        HELD = "HELD", "Held"
         CONFIRMED = "CONFIRMED", "Confirmed"
-        CANCELLED = "CANCELLED", "Cancelled"
-        EXPIRED = "EXPIRED", "Expired"
 
     user = models.ForeignKey(
         User, on_delete=models.PROTECT, related_name="bookings"
@@ -197,7 +195,7 @@ class Booking(models.Model):
         Show, on_delete=models.PROTECT, related_name="bookings"
     )
     status = models.CharField(
-        max_length=10, choices=Status.choices, default=Status.PENDING
+        max_length=10, choices=Status.choices, default=Status.HELD
     )
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -240,25 +238,3 @@ class BookingSeat(models.Model):
 
     def __str__(self):
         return f"{self.seat} for show {self.show_id}"
-
-
-class Payment(models.Model):
-    class Status(models.TextChoices):
-        INITIATED = "INITIATED", "Initiated"
-        SUCCEEDED = "SUCCEEDED", "Succeeded"
-        FAILED = "FAILED", "Failed"
-        REFUNDED = "REFUNDED", "Refunded"
-
-    booking = models.ForeignKey(
-        Booking, on_delete=models.PROTECT, related_name="payments"
-    )
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
-    status = models.CharField(
-        max_length=10, choices=Status.choices, default=Status.INITIATED
-    )
-    provider_ref = models.CharField(max_length=255, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    def __str__(self):
-        return f"Payment {self.pk} ({self.status})"
