@@ -68,7 +68,7 @@ services:
     restart: always
     environment:
       - POSTGRES_USER=postgres
-      - POSTGRES_DB=postgres
+      - POSTGRES_DB=wiexperimentaldb
       - POSTGRES_PASSWORD=postgres
     ports:
       - "5432:5432"
