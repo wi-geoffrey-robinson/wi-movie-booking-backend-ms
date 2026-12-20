@@ -48,6 +48,8 @@ INSTALLED_APPS = [
     "api.apps.ApiConfig",
 ]
 
+AUTH_USER_MODEL = "api.User"
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "elasticapm.contrib.django.middleware.TracingMiddleware",
