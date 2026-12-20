@@ -24,6 +24,12 @@ ES_PORT = int(os.environ.get("ES_PORT", 9200))
 ES8_HOST = os.environ.get("ES8_HOST", "127.0.0.1")
 ES8_PORT = int(os.environ.get("ES8_PORT", 9208))
 
+REST_FRAMEWORK = {
+    "DEFAULT_METADATA_CLASS": "wi-experimental-ms.metadata.CustomMetadata",
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
+}
+
 # Django Debug Toolbar (development / staging only)
 INSTALLED_APPS += ["debug_toolbar"]  # noqa: F405
 MIDDLEWARE = [  # noqa: F405
