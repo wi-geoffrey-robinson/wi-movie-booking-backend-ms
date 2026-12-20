@@ -8,6 +8,7 @@ django-redis==5.4.0
 psutil==6.1.0
 elastic-apm==6.23.0
 wiconsulpythonadapter==1.1.0
+wi-utils-py==0.26.0
 django-statsd-prom-exporter==1.0.0
 whitenoise==6.12.0
 pytz==2024.1
