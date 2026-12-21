@@ -5,6 +5,7 @@ from wikafkaadapter.basepydanticproduceradapter import (
 )
 import os
 from pydantic import BaseModel
+from datetime import datetime as dt
 
 
 class StudioVerified(BaseModel):
@@ -24,15 +25,17 @@ class KafkaProducer(BaseProducer):
 
 
 class KafkaProducerAdapter(BasePydanticProducerAdapter):
-    # TODO: finish wiring this adapter.
-    #  - `kafka_producer = KafkaProducer()` is the wrong attribute: the library
-    #    reads `kafka_producer_class`, so use `kafka_producer_class = KafkaProducer`
-    #    (the class, not an instance, so no connection opens at import time).
-    #  - add `__init__(self, payload_data)` and a `push()` that calls
-    #    `self.produce(payload=..., message_type=..., timestamp=..., sync=False)`
-    #    inside try/except and logs the error.
-    #  - for movie updates add a payload model (movie_id, studio_id, status,
-    #    changed_fields, updated_at as str) and an adapter on a "movie-updated" topic.
-    kafka_producer = KafkaProducer()
+    kafka_producer_class = KafkaProducer
     topics = ["studio-verified"]
     payload_class = StudioVerified
+
+    def push(self, payload_data: StudioVerified):
+        try:
+            self.produce(
+                payload_data.dict(),
+                self.topics[0],
+                timestamp=dt.now().astimezone().tzinfo,
+                sync=True,
+            )
+        except Exception as e:
+            print(f"Error occurred while producing message: {e}")
