@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{url}}/api/experimental/movies/"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+      pm.test("Cache header present", function () {
+          pm.expect(pm.response.headers.has("X-Cache")).to.be.true;
+      });
+      // Published movies can take up to 5 minutes to appear (Redis cache).
+    language: text/javascript
+order: 5000

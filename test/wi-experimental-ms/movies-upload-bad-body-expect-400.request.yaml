@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{url}}/api/experimental/movies/"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "title": "",
+      "description": "x",
+      "release_date": "not-a-date",
+      "duration_minutes": 0,
+      "language": "Hindi"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Django (via DRF) rejects POST/PUT from a logged-in session without the CSRF header.
+      const token = pm.cookies.get("csrftoken");
+      if (token) {
+          pm.request.headers.upsert({ key: "X-CSRFToken", value: token });
+      }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 400", function () {
+          pm.response.to.have.status(400);
+      });
+    language: text/javascript
+order: 3200

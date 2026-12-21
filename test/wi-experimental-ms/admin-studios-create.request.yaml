@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{url}}/api/experimental/studios/"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "name": "Created By Admin",
+      "contact_email": "created@example.com"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Django (via DRF) rejects POST/PUT from a logged-in session without the CSRF header.
+      const token = pm.cookies.get("csrftoken");
+      if (token) {
+          pm.request.headers.upsert({ key: "X-CSRFToken", value: token });
+      }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 201", function () {
+          pm.response.to.have.status(201);
+      });
+      pm.test("Starts PENDING", function () {
+          pm.expect(pm.response.json().status).to.eql("PENDING");
+      });
+    language: text/javascript
+order: 4200

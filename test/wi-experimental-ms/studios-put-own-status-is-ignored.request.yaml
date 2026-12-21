@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{url}}/api/experimental/studios/{{studio_id}}/"
+method: PUT
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{studio_name}}",
+      "legal_name": "",
+      "contact_email": "{{studio_email}}",
+      "registration_number": "",
+      "status": "VERIFIED"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Django (via DRF) rejects POST/PUT from a logged-in session without the CSRF header.
+      const token = pm.cookies.get("csrftoken");
+      if (token) {
+          pm.request.headers.upsert({ key: "X-CSRFToken", value: token });
+      }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+      // A studio account sends status but it is ignored: it cannot verify itself.
+    language: text/javascript
+order: 3500

@@ -2,3 +2,16 @@ name: local
 values:
   - key: url
     value: 'http://127.0.0.1:3000'
+  # Random sign-ups (customer / new studio) use this password.
+  - key: password
+    value: 'a-Str0ng-passw0rd'
+  # The studio account created by: python manage.py seed_studio
+  - key: studio_username
+    value: 'moonlight'
+  - key: studio_password
+    value: 'moonlight-pass-123'
+  # Your own admin account (python manage.py createsuperuser). CHANGE THESE.
+  - key: admin_username
+    value: 'admin'
+  - key: admin_password
+    value: 'change-me'

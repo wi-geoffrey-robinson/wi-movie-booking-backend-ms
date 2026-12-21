@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{url}}/api/experimental/auth/login/"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "username": "{{studio_username}}",
+      "password": "{{studio_password}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+    language: text/javascript
+order: 3000

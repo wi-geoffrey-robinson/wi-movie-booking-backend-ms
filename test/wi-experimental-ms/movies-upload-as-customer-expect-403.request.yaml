@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{url}}/api/experimental/movies/"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "title": "Not allowed",
+      "description": "x",
+      "release_date": "2026-01-01",
+      "duration_minutes": 90,
+      "language": "Hindi"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Django (via DRF) rejects POST/PUT from a logged-in session without the CSRF header.
+      const token = pm.cookies.get("csrftoken");
+      if (token) {
+          pm.request.headers.upsert({ key: "X-CSRFToken", value: token });
+      }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 403", function () {
+          pm.response.to.have.status(403);
+      });
+      // Only STUDIO accounts can upload.
+    language: text/javascript
+order: 2200
