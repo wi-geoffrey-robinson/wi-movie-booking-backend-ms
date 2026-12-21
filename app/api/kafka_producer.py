@@ -3,14 +3,8 @@ from wikafkaadapter.utils.singleton import Singleton
 from wikafkaadapter.basepydanticproduceradapter import (
     BasePydanticProducerAdapter,
 )
-import logging
 import os
-from datetime import datetime, timezone
-from typing import List, Optional
-
 from pydantic import BaseModel
-
-logger = logging.getLogger(__name__)
 
 
 class StudioVerified(BaseModel):
@@ -30,42 +24,15 @@ class KafkaProducer(BaseProducer):
 
 
 class KafkaProducerAdapter(BasePydanticProducerAdapter):
+    # TODO: finish wiring this adapter.
+    #  - `kafka_producer = KafkaProducer()` is the wrong attribute: the library
+    #    reads `kafka_producer_class`, so use `kafka_producer_class = KafkaProducer`
+    #    (the class, not an instance, so no connection opens at import time).
+    #  - add `__init__(self, payload_data)` and a `push()` that calls
+    #    `self.produce(payload=..., message_type=..., timestamp=..., sync=False)`
+    #    inside try/except and logs the error.
+    #  - for movie updates add a payload model (movie_id, studio_id, status,
+    #    changed_fields, updated_at as str) and an adapter on a "movie-updated" topic.
     kafka_producer = KafkaProducer()
     topics = ["studio-verified"]
     payload_class = StudioVerified
-
-
-class MovieUpdated(BaseModel):
-    """Sent when a studio edits a movie.
-
-    Keep fields JSON-friendly (str/int/list): the library serialises with
-    json.dumps, which cannot handle datetime or Decimal.
-    """
-
-    movie_id: int
-    studio_id: Optional[int] = None
-    status: str
-    changed_fields: List[str]
-    updated_at: str  # ISO 8601
-
-
-class MovieUpdatedAdapter(BasePydanticProducerAdapter):
-    kafka_producer_class = KafkaProducer  # the shared singleton above
-    topics = ["movie-updated"]
-    payload_class = MovieUpdated
-    MESSAGE_TYPE = "movie_updated"
-
-    def __init__(self, payload_data: MovieUpdated):
-        self.payload_data = payload_data
-
-    def push(self) -> None:
-        """Publish without blocking. Errors are logged, never raised."""
-        try:
-            self.produce(
-                payload=self.payload_data.dict(),
-                message_type=self.MESSAGE_TYPE,
-                timestamp=datetime.now(timezone.utc),
-                sync=False,
-            )
-        except Exception as e:
-            logger.error(f"Adapter push failed | {e}", exc_info=True)
