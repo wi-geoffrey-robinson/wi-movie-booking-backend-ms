@@ -147,3 +147,4 @@ crashlytics-build.properties
 venv/
 venv/*
 .pre-commit-cache/
+.venv
