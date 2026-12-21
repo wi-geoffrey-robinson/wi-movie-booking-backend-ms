@@ -1,4 +1,0 @@
-name: prod
-values:
-  - key: url
-    value: 'https://api.workindia.in'
