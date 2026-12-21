@@ -5,7 +5,6 @@ from .director import DirectorSerializer  # noqa
 from .login import LoginSerializer  # noqa
 from .movie import MovieSerializer  # noqa
 from .movie_actor import MovieActorSerializer  # noqa
-from .movie_update import MovieUpdateSerializer  # noqa
 from .studio import StudioSerializer  # noqa
 from .movie_filter import MovieFilterSerializer  # noqa
 from .movie_create import MovieCreateSerializer  # noqa
@@ -29,7 +28,6 @@ __all__ = [
     "MovieCreateSerializer",
     "MovieDirectorSerializer",
     "MovieFilterSerializer",
-    "MovieUpdateSerializer",
     "StudioSerializer",
     "RegisterSerializer",
     "RegisterStudioSerializer",
