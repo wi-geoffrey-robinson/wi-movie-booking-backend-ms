@@ -6,4 +6,3 @@ from .auth import (
 )  # noqa
 from .health import HealthView  # noqa
 from .movies import MovieListView  # noqa
-from .studios import StudioDetailView, StudioListCreateView  # noqa

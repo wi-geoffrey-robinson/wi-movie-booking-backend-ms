@@ -18,13 +18,4 @@ movie_urls = [
     path("movies/", views.MovieListView.as_view(), name="movie-list"),
 ]
 
-studio_urls = [
-    path("studios/", views.StudioListCreateView.as_view(), name="studio-list"),
-    path(
-        "studios/<int:pk>/",
-        views.StudioDetailView.as_view(),
-        name="studio-detail",
-    ),
-]
-
-urlpatterns = callback_urls + auth_urls + movie_urls + studio_urls
+urlpatterns = callback_urls + auth_urls + movie_urls
