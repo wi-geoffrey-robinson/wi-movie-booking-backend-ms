@@ -5,7 +5,7 @@ from wikafkaadapter.basepydanticproduceradapter import (
 )
 import os
 from pydantic import BaseModel
-from datetime import datetime as dt
+from datetime import datetime as dt, timezone
 
 
 class StudioVerified(BaseModel):
@@ -26,7 +26,7 @@ class KafkaProducer(BaseProducer):
 
 class KafkaProducerAdapter(BasePydanticProducerAdapter):
     kafka_producer_class = KafkaProducer
-    topics = ["studio-verified"]
+    topics = ["studio_verified"]
     payload_class = StudioVerified
 
     def push(self, payload_data: StudioVerified):
@@ -34,8 +34,7 @@ class KafkaProducerAdapter(BasePydanticProducerAdapter):
             self.produce(
                 payload_data.dict(),
                 self.topics[0],
-                timestamp=dt.now().astimezone().tzinfo,
-                sync=True,
+                timestamp=dt.now(timezone.utc),
             )
         except Exception as e:
             print(f"Error occurred while producing message: {e}")
