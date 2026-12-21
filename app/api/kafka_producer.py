@@ -22,7 +22,7 @@ class KafkaProducer(BaseProducer):
 
 class KafkaProducerAdapter(BasePydanticProducerAdapter):
     kafka_producer_class = KafkaProducer
-    topics = ["studio-verified"]
+    topics = ["studio_verified"]
     payload_class = StudioVerified
 
     def push(self, payload_data: StudioVerified):
