@@ -31,7 +31,6 @@ class KafkaProducerAdapter(BasePydanticProducerAdapter):
                 payload_data.dict(),
                 self.topics[0],
                 timestamp=dt.now(timezone.utc),
-                sync=True,
             )
         except Exception as e:
             print(f"Error occurred while producing message: {e}")
