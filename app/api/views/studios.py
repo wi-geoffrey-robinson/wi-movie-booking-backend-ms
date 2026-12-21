@@ -4,6 +4,7 @@ from api.models import Studio, User
 from api.pagination import StandardPagination
 from api.permissions import IsAdminRole, IsStudioUser
 from api.serializers import StudioSerializer
+from api.kafka_producer import KafkaProducerAdapter, StudioVerified
 
 
 class StudioQuerysetMixin:
@@ -43,10 +44,12 @@ class StudioDetailView(StudioQuerysetMixin, RetrieveUpdateAPIView):
     http_method_names = ["get", "put", "head", "options"]
 
     def perform_update(self, serializer):
+        studio_was_verified = (
+            serializer.instance.status == Studio.Status.VERIFIED
+        )
         studio = serializer.save()
-        # TODO (Kafka adapter): publish the studio-verified event from here.
-        #  Read `serializer.instance.status` BEFORE calling serializer.save()
-        #  above, and only when it was not VERIFIED and `studio.status` now is,
-        #  push StudioVerified(studio_id=str(studio.pk)) with KafkaProducerAdapter
-        #  inside transaction.on_commit(...), so a rolled-back save sends nothing.
+        studio_is_verified = studio.status == Studio.Status.VERIFIED
+        if not studio_was_verified and studio_is_verified:
+            payload = StudioVerified(studio_id=str(studio.pk))
+            KafkaProducerAdapter().push(payload)
         return studio

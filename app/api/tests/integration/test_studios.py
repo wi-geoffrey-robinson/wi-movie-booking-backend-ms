@@ -12,6 +12,22 @@ BODY = {
 }
 
 
+class FakeAdapter:
+    """Stands in for KafkaProducerAdapter: records studio ids, never connects."""
+
+    pushed = []
+
+    def push(self, payload):
+        FakeAdapter.pushed.append(payload.studio_id)
+
+
+@pytest.fixture(autouse=True)
+def fake_kafka(monkeypatch):
+    FakeAdapter.pushed = []
+    monkeypatch.setattr("api.views.studios.KafkaProducerAdapter", FakeAdapter)
+    return FakeAdapter
+
+
 @pytest.fixture
 def admin(db):
     return User.objects.create_superuser("root", "r@example.com", "pw-12345-x")
@@ -208,3 +224,51 @@ class TestUpdate:
         api_client.force_authenticate(admin)
         r = getattr(api_client, method)(detail(studio), BODY, format="json")
         assert r.status_code == 405
+
+
+@pytest.mark.django_db
+class TestVerifiedEvent:
+    def put(self, client, studio, status):
+        return client.put(
+            detail(studio), {**BODY, "status": status}, format="json"
+        )
+
+    def test_verifying_a_studio_sends_one_event(
+        self, api_client, admin, make_studio_user, fake_kafka
+    ):
+        studio = make_studio_user("a").studio
+        api_client.force_authenticate(admin)
+        assert self.put(api_client, studio, "VERIFIED").status_code == 200
+        assert fake_kafka.pushed == [str(studio.pk)]
+
+    def test_saving_an_already_verified_studio_sends_nothing(
+        self, api_client, admin, make_studio_user, fake_kafka
+    ):
+        studio = make_studio_user("a", status=Studio.Status.VERIFIED).studio
+        api_client.force_authenticate(admin)
+        self.put(api_client, studio, "VERIFIED")
+        assert fake_kafka.pushed == []
+
+    def test_suspending_sends_nothing(
+        self, api_client, admin, make_studio_user, fake_kafka
+    ):
+        studio = make_studio_user("a", status=Studio.Status.VERIFIED).studio
+        api_client.force_authenticate(admin)
+        self.put(api_client, studio, "SUSPENDED")
+        assert fake_kafka.pushed == []
+
+    def test_a_studio_cannot_trigger_the_event_by_itself(
+        self, api_client, make_studio_user, fake_kafka
+    ):
+        user = make_studio_user("a")
+        api_client.force_authenticate(user)
+        self.put(api_client, user.studio, "VERIFIED")  # status is ignored
+        assert fake_kafka.pushed == []
+
+    def test_a_studio_edit_without_status_change_sends_nothing(
+        self, api_client, make_studio_user, fake_kafka
+    ):
+        user = make_studio_user("a")
+        api_client.force_authenticate(user)
+        api_client.put(detail(user.studio), BODY, format="json")
+        assert fake_kafka.pushed == []
