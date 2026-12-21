@@ -59,14 +59,25 @@ class StudioAdmin(admin.ModelAdmin):
     search_fields = ["name", "legal_name", "registration_number"]
     actions = ["verify_studios", "suspend_studios"]
 
+    @staticmethod
+    def _set_status(queryset, status):
+        # save() rather than queryset.update(): update() skips post_save, and
+        # post_save is what publishes the Kafka message (see api/signals.py).
+        count = 0
+        for studio in queryset:
+            studio.status = status
+            studio.save(update_fields=["status", "updated_at"])
+            count += 1
+        return count
+
     @admin.action(description="Verify selected studios")
     def verify_studios(self, request, queryset):
-        updated = queryset.update(status=Studio.Status.VERIFIED)
+        updated = self._set_status(queryset, Studio.Status.VERIFIED)
         self.message_user(request, f"{updated} studio(s) verified.")
 
     @admin.action(description="Suspend selected studios")
     def suspend_studios(self, request, queryset):
-        updated = queryset.update(status=Studio.Status.SUSPENDED)
+        updated = self._set_status(queryset, Studio.Status.SUSPENDED)
         self.message_user(request, f"{updated} studio(s) suspended.")
 
 
