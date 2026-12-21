@@ -167,6 +167,17 @@ class TestCaching:
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["count"] == 25
 
+    def test_handler_that_cannot_be_built_falls_back_to_the_database(
+        self, api_client, movies, monkeypatch
+    ):
+        def explode(*args, **kwargs):
+            raise ConnectionError("cannot reach redis")
+
+        monkeypatch.setattr(movies_view, "MovieBaseCacheHandler", explode)
+        response = api_client.get(reverse("movie-list"))
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["count"] == 25
+
     def test_saving_a_movie_invalidates_the_cache(
         self,
         api_client,

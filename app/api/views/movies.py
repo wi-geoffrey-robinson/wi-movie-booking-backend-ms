@@ -84,7 +84,7 @@ class MovieListView(ListCreateAPIView):
             # e.g. ?page=last or ?page=abc: let DRF handle it, don't cache.
             return self._miss(super().list(request, *args, **kwargs))
 
-        handler = MovieBaseCacheHandler(page, page_size, filters)
+        handler = self._make_handler(page, page_size, filters)
         cached = self._cache_get(handler)
         if cached is not None:
             payload = self._payload(
@@ -145,7 +145,20 @@ class MovieListView(ListCreateAPIView):
         return self._with_header(response, "MISS")
 
     @staticmethod
+    def _make_handler(page, page_size, filters):
+        # Building the handler opens a Redis connection, so it can fail too.
+        try:
+            return MovieBaseCacheHandler(page, page_size, filters)
+        except Exception:
+            logger.exception(
+                "movie list cache unavailable; using the database"
+            )
+            return None
+
+    @staticmethod
     def _cache_get(handler):
+        if handler is None:
+            return None
         try:
             return handler.get_configuration()
         except Exception:
@@ -156,6 +169,8 @@ class MovieListView(ListCreateAPIView):
 
     @staticmethod
     def _cache_set(handler, payload):
+        if handler is None:
+            return
         try:
             handler.set_configuration(payload)
         except Exception:

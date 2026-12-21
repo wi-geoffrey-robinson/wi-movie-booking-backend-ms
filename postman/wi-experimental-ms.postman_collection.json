@@ -1,0 +1,685 @@
+{
+  "info": {
+    "name": "wi-experimental-ms (movie booking)",
+    "description": "Local API walkthrough. Import postman/local.postman_environment.json too and pick the 'wi-experimental-ms local' environment. Run the folders top to bottom. Django admin: {{baseUrl}}/admin/",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Customer (register / login / logout)",
+      "item": [
+        {
+          "name": "1. Register customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrftoken}}",
+                "description": "Needed once a session exists (DRF enforces CSRF for logged-in users)."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register",
+                ""
+              ]
+            },
+            "description": "Public sign-up. Always creates a CUSTOMER; role / is_staff in the body are ignored.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{customer_username}}\",\n  \"email\": \"{{customer_email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = Date.now();",
+                  "pm.environment.set(\"customer_username\", \"cust\" + n);",
+                  "pm.environment.set(\"customer_email\", \"cust\" + n + \"@example.com\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"password is not returned\", () => pm.expect(pm.response.json()).to.not.have.property(\"password\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Login customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrftoken}}",
+                "description": "Needed once a session exists (DRF enforces CSRF for logged-in users)."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login",
+                ""
+              ]
+            },
+            "description": "Starts a session (sessionid cookie). Postman keeps the cookies; the csrftoken is copied into {{csrftoken}} for later POSTs.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{customer_username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.environment.set(\"csrftoken\", pm.cookies.get(\"csrftoken\") || \"\");",
+                  "pm.test(\"csrftoken cookie saved\", () => pm.expect(pm.environment.get(\"csrftoken\")).to.not.be.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Customer tries to upload a movie (expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrftoken}}",
+                "description": "Needed once a session exists (DRF enforces CSRF for logged-in users)."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movies/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                ""
+              ]
+            },
+            "description": "Only studio accounts can upload.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Not allowed\",\n  \"description\": \"x\",\n  \"release_date\": \"2026-03-01\",\n  \"duration_minutes\": 90,\n  \"language\": \"Hindi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403 Forbidden\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrftoken}}",
+                "description": "Needed once a session exists (DRF enforces CSRF for logged-in users)."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Studio (register / login / upload)",
+      "item": [
+        {
+          "name": "1. Register studio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrftoken}}",
+                "description": "Needed once a session exists (DRF enforces CSRF for logged-in users)."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register/studio/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register",
+                "studio",
+                ""
+              ]
+            },
+            "description": "Creates a STUDIO user and a PENDING studio together. An admin verifies it later in the Django admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{studio_username}}\",\n  \"email\": \"{{studio_email}}\",\n  \"password\": \"{{password}}\",\n  \"studio_name\": \"Moonlight Pictures\",\n  \"legal_name\": \"Moonlight Pictures Pvt Ltd\",\n  \"registration_number\": \"U12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = Date.now();",
+                  "pm.environment.set(\"studio_username\", \"studio\" + n);",
+                  "pm.environment.set(\"studio_email\", \"studio\" + n + \"@example.com\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"studio starts PENDING\", () => pm.expect(pm.response.json().studio.status).to.eql(\"PENDING\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Login studio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrftoken}}",
+                "description": "Needed once a session exists (DRF enforces CSRF for logged-in users)."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{studio_username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.environment.set(\"csrftoken\", pm.cookies.get(\"csrftoken\") || \"\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Upload a movie (saved as DRAFT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrftoken}}",
+                "description": "Needed once a session exists (DRF enforces CSRF for logged-in users)."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movies/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                ""
+              ]
+            },
+            "description": "status, studio and is_active in the body are ignored. The movie stays hidden from GET /movies/ until it is PUBLISHED (change Status in the Django admin).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Moonlight Run\",\n  \"description\": \"A short film about a long night.\",\n  \"release_date\": \"2026-03-01\",\n  \"duration_minutes\": 98,\n  \"language\": \"Hindi\",\n  \"genre\": \"Drama\",\n  \"certificate\": \"UA\",\n  \"poster_url\": \"https://example.com/poster.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"starts as DRAFT\", () => pm.expect(body.status).to.eql(\"DRAFT\"));",
+                  "pm.environment.set(\"movie_id\", body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Upload with a bad body (expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrftoken}}",
+                "description": "Needed once a session exists (DRF enforces CSRF for logged-in users)."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movies/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\",\n  \"description\": \"x\",\n  \"release_date\": \"not-a-date\",\n  \"duration_minutes\": 0,\n  \"language\": \"Hindi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrftoken}}",
+                "description": "Needed once a session exists (DRF enforces CSRF for logged-in users)."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Movies (public list)",
+      "item": [
+        {
+          "name": "List movies (page 1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/movies/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                ""
+              ]
+            },
+            "description": "Public. Only PUBLISHED movies. Send it twice: the first call is X-Cache: MISS, the second HIT (when Redis is up)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"at most 10 per page\", () => pm.expect(body.results.length).to.be.at.most(10));",
+                  "pm.test(\"X-Cache header present\", () => pm.expect(pm.response.headers.has(\"X-Cache\")).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List movies - filters + ordering",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/movies/?page=1&page_size=5&language=hindi&ordering=-release_date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "page_size",
+                  "value": "5",
+                  "disabled": false
+                },
+                {
+                  "key": "language",
+                  "value": "hindi",
+                  "disabled": false
+                },
+                {
+                  "key": "genre",
+                  "value": "drama",
+                  "disabled": true
+                },
+                {
+                  "key": "actor",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "director",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "ordering",
+                  "value": "-release_date",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Enable or disable params in the Params tab. ordering: release_date, -release_date, title, -title. page_size is capped at 10."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List movies - page 2",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/movies/?page=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "2",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 or 404 past the last page\", () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List movies - invalid filter (expect 400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/movies/?actor=abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "actor",
+                  "value": "abc",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
