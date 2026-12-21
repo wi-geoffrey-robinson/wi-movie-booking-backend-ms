@@ -5,7 +5,7 @@ from wikafkaadapter.basepydanticproduceradapter import (
 )
 import os
 from pydantic import BaseModel
-from datetime import datetime as dt
+from datetime import datetime as dt, timezone
 
 
 class StudioVerified(BaseModel):
@@ -30,7 +30,7 @@ class KafkaProducerAdapter(BasePydanticProducerAdapter):
             self.produce(
                 payload_data.dict(),
                 self.topics[0],
-                timestamp=dt.now().astimezone().tzinfo,
+                timestamp=dt.now(timezone.utc),
                 sync=True,
             )
         except Exception as e:
