@@ -23,7 +23,7 @@ allow-insecure-host = ["pypi.workindia.in"]
 #   export UV_INDEX_WORKINDIA_PASSWORD=...
 [[tool.uv.index]]
 name = "workindia"
-url = "http://pypi.workindia.in:8081/simple/"
+url = "http://admin:admin@pypi.workindia.in:8081/simple/"
 explicit = true  # only packages listed in [tool.uv.sources] come from here
 
 [tool.uv.sources]
