@@ -7,6 +7,10 @@ class Movie(models.Model):
         UA = "UA", "UA"
         A = "A", "A"
 
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        PUBLISHED = "PUBLISHED", "Published"
+
     title = models.CharField(max_length=255)
     description = models.TextField()
     release_date = models.DateField()
@@ -18,6 +22,17 @@ class Movie(models.Model):
     )
     poster_url = models.URLField(max_length=500, blank=True)
     is_active = models.BooleanField(default=True)
+    # DRAFT is the default so nothing becomes public by accident.
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.DRAFT
+    )
+    studio = models.ForeignKey(
+        "Studio",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="movies",
+    )
     actors = models.ManyToManyField(
         "Actor", through="MovieActor", related_name="movies"
     )

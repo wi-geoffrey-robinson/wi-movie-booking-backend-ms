@@ -8,6 +8,7 @@ from .movie_director import MovieDirector  # noqa
 from .screen import Screen  # noqa
 from .seat import Seat  # noqa
 from .show import Show  # noqa
+from .studio import Studio  # noqa
 from .theatre import Theatre  # noqa
 from .user import User  # noqa
 
@@ -18,6 +19,7 @@ __all__ = [
     "Director",
     "MovieActor",
     "MovieDirector",
+    "Studio",
     "Theatre",
     "Screen",
     "Seat",
