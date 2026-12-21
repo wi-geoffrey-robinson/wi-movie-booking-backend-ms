@@ -1,0 +1,4 @@
+name: stag
+values:
+  - key: url
+    value: 'http://api.__namespace__.staging-k8.wrkind.com'
