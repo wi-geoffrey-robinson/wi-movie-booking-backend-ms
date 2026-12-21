@@ -1,0 +1,43 @@
+[project]
+name = "movie-activation-worker"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "wi-geoffrey-robinson", email = "geoffrey.robinson@workindia.in" }
+]
+requires-python = "==3.10.*"
+dependencies = [
+    "wikafkaadapter==1.8.0",
+    "confluent-kafka==2.4.0",
+    "psycopg2==2.9.9",
+]
+
+[tool.uv]
+# This is an application (flat scripts: worker.py, kafka_consumer.py), not an
+# installable package. uv installs only the dependencies and skips the build,
+# which would otherwise need src/movie_activation_worker/__init__.py.
+# Run it with:  uv run python worker.py
+package = false
+
+# Same as pip's --trusted-host: the private index is plain http.
+allow-insecure-host = ["pypi.workindia.in"]
+
+# Internal packages (wikafkaadapter) live only on the private index.
+# Credentials are NOT stored here. Export them before `uv sync`:
+#   export UV_INDEX_WORKINDIA_USERNAME=...
+#   export UV_INDEX_WORKINDIA_PASSWORD=...
+[[tool.uv.index]]
+name = "workindia"
+url = "http://admin:admin@pypi.workindia.in:8081/simple/"
+explicit = true  # only packages listed in [tool.uv.sources] come from here
+
+[tool.uv.sources]
+wikafkaadapter = { index = "workindia" }
+
+[project.scripts]
+movie-activation-worker = "movie_activation_worker:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
