@@ -20,16 +20,14 @@ class StudioQuerysetMixin:
 class StudioListCreateView(StudioQuerysetMixin, ListCreateAPIView):
     """
     GET: paginated list of studios (a studio account gets just its own).
-    POST: an admin creates a studio. It starts PENDING unless `status` is sent.
+    POST: an admin or an active studio account creates a studio. It always
+    starts PENDING; only an admin may send a different `status`.
     """
 
     serializer_class = StudioSerializer
     pagination_class = StandardPagination
 
-    def get_permissions(self):
-        if self.request.method == "POST":
-            return [IsAdminRole()]
-        return [(IsAdminRole | IsStudioUser)()]
+    permission_classes = [IsAdminRole | IsStudioUser]
 
 
 class StudioDetailView(StudioQuerysetMixin, RetrieveUpdateAPIView):

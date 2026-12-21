@@ -78,8 +78,32 @@ class TestCreate:
         assert r.status_code == 201
         assert r.data["status"] == "VERIFIED"
 
-    def test_studio_account_cannot_create(self, api_client, make_studio_user):
+    def test_studio_account_creates_a_pending_studio(
+        self, api_client, make_studio_user
+    ):
         api_client.force_authenticate(make_studio_user())
+        r = api_client.post(reverse(LIST_URL), BODY, format="json")
+        assert r.status_code == 201
+        assert r.data["status"] == "PENDING"
+
+    def test_studio_account_cannot_set_the_status(
+        self, api_client, make_studio_user
+    ):
+        api_client.force_authenticate(make_studio_user())
+        r = api_client.post(
+            reverse(LIST_URL), {**BODY, "status": "VERIFIED"}, format="json"
+        )
+        assert r.status_code == 201
+        assert (
+            Studio.objects.get(pk=r.data["id"]).status == Studio.Status.PENDING
+        )
+
+    def test_suspended_studio_account_cannot_create(
+        self, api_client, make_studio_user
+    ):
+        api_client.force_authenticate(
+            make_studio_user("s", status=Studio.Status.SUSPENDED)
+        )
         r = api_client.post(reverse(LIST_URL), BODY, format="json")
         assert r.status_code == 403
 
