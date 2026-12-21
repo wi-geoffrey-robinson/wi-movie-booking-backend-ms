@@ -1,5 +1,5 @@
 $kind: http-request
-url: "{{url}}/api/experimental/health/"
+url: "{{url}}/api/{{cookiecutter.service_name}}/health"
 method: GET
 scripts:
   - type: afterResponse
