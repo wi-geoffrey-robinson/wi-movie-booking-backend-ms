@@ -88,11 +88,31 @@ class TestPagination:
         assert data["next"] is None
         assert "page=2" in data["previous"]
 
-    def test_page_size_is_capped(self, api_client, movies):
+    def test_default_page_has_10_entries(self, api_client, movies):
+        data = api_client.get(reverse("movie-list")).json()
+        assert len(data["results"]) == 10
+        assert data["count"] == 25
+
+    @pytest.mark.parametrize("requested", [11, 50, 1000])
+    def test_page_size_above_10_is_capped_to_10(
+        self, api_client, movies, requested
+    ):
         data = api_client.get(
-            reverse("movie-list"), {"page_size": 1000}
+            reverse("movie-list"), {"page_size": requested}
         ).json()
-        assert len(data["results"]) == 25  # only 25 exist, cap is 100
+        assert len(data["results"]) == 10
+
+    def test_page_size_can_be_lowered(self, api_client, movies):
+        data = api_client.get(reverse("movie-list"), {"page_size": 5}).json()
+        assert len(data["results"]) == 5
+
+    def test_oversized_requests_share_one_cache_entry(
+        self, api_client, movies, fake_cache
+    ):
+        api_client.get(reverse("movie-list"), {"page_size": 50})
+        response = api_client.get(reverse("movie-list"), {"page_size": 1000})
+        assert response["X-Cache"] == "HIT"
+        assert len(fake_cache.store) == 1
 
     def test_out_of_range_page_is_404_and_not_cached(
         self, api_client, movies, fake_cache
