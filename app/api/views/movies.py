@@ -19,7 +19,7 @@ class MovieListView(ListAPIView):
     Paginated list of active movies, cached per page and filter combination.
 
     Query parameters:
-        page, page_size            pagination (page_size is capped at 100)
+        page, page_size            pagination (10 per page; page_size can only lower it)
         actor, director            id of an actor / director
         genre, language            case-insensitive match
         ordering                   release_date, -release_date, title, -title
