@@ -24,7 +24,9 @@ class FakeAdapter:
 @pytest.fixture(autouse=True)
 def fake_kafka(monkeypatch):
     FakeAdapter.pushed = []
-    monkeypatch.setattr("api.views.studios.KafkaProducerAdapter", FakeAdapter)
+    monkeypatch.setattr(
+        "api.serializers.studio.KafkaProducerAdapter", FakeAdapter
+    )
     return FakeAdapter
 
 
@@ -227,48 +229,100 @@ class TestUpdate:
 
 
 @pytest.mark.django_db
-class TestVerifiedEvent:
+class TestKafkaMessageOnUpdate:
+    """Every update saved through the serializer sends one message."""
+
     def put(self, client, studio, status):
         return client.put(
             detail(studio), {**BODY, "status": status}, format="json"
         )
 
-    def test_verifying_a_studio_sends_one_event(
-        self, api_client, admin, make_studio_user, fake_kafka
+    def test_an_admin_update_sends_one_message(
+        self,
+        api_client,
+        admin,
+        make_studio_user,
+        fake_kafka,
+        django_capture_on_commit_callbacks,
     ):
         studio = make_studio_user("a").studio
         api_client.force_authenticate(admin)
-        assert self.put(api_client, studio, "VERIFIED").status_code == 200
+        with django_capture_on_commit_callbacks(execute=True):
+            assert self.put(api_client, studio, "VERIFIED").status_code == 200
         assert fake_kafka.pushed == [str(studio.pk)]
 
-    def test_saving_an_already_verified_studio_sends_nothing(
-        self, api_client, admin, make_studio_user, fake_kafka
+    def test_every_update_sends_a_message_whatever_the_status(
+        self,
+        api_client,
+        admin,
+        make_studio_user,
+        fake_kafka,
+        django_capture_on_commit_callbacks,
     ):
         studio = make_studio_user("a", status=Studio.Status.VERIFIED).studio
         api_client.force_authenticate(admin)
-        self.put(api_client, studio, "VERIFIED")
-        assert fake_kafka.pushed == []
+        with django_capture_on_commit_callbacks(execute=True):
+            self.put(api_client, studio, "VERIFIED")  # nothing changed
+            self.put(api_client, studio, "SUSPENDED")
+        assert fake_kafka.pushed == [str(studio.pk)] * 2
 
-    def test_suspending_sends_nothing(
-        self, api_client, admin, make_studio_user, fake_kafka
+    def test_a_studio_account_editing_its_own_details_sends_one(
+        self,
+        api_client,
+        make_studio_user,
+        fake_kafka,
+        django_capture_on_commit_callbacks,
     ):
-        studio = make_studio_user("a", status=Studio.Status.VERIFIED).studio
+        user = make_studio_user("a")
+        api_client.force_authenticate(user)
+        with django_capture_on_commit_callbacks(execute=True):
+            api_client.put(detail(user.studio), BODY, format="json")
+        assert fake_kafka.pushed == [str(user.studio_id)]
+
+    def test_no_message_before_the_commit(
+        self,
+        api_client,
+        admin,
+        make_studio_user,
+        fake_kafka,
+        django_capture_on_commit_callbacks,
+    ):
+        studio = make_studio_user("a").studio
         api_client.force_authenticate(admin)
-        self.put(api_client, studio, "SUSPENDED")
+        with django_capture_on_commit_callbacks(execute=False):
+            self.put(api_client, studio, "VERIFIED")
+        assert fake_kafka.pushed == []  # saved, but not committed yet
+
+    def test_rejected_or_invalid_requests_send_nothing(
+        self,
+        api_client,
+        admin,
+        customer,
+        make_studio_user,
+        fake_kafka,
+        django_capture_on_commit_callbacks,
+    ):
+        studio = make_studio_user("a").studio
+        with django_capture_on_commit_callbacks(execute=True):
+            api_client.force_authenticate(customer)
+            assert (
+                api_client.put(detail(studio), BODY, "json").status_code == 403
+            )
+            api_client.force_authenticate(admin)
+            bad = api_client.put(detail(studio), {"name": ""}, format="json")
+            assert bad.status_code == 400
+            assert api_client.get(detail(studio)).status_code == 200
         assert fake_kafka.pushed == []
 
-    def test_a_studio_cannot_trigger_the_event_by_itself(
-        self, api_client, make_studio_user, fake_kafka
+    def test_creating_a_studio_sends_nothing(
+        self,
+        api_client,
+        admin,
+        fake_kafka,
+        django_capture_on_commit_callbacks,
     ):
-        user = make_studio_user("a")
-        api_client.force_authenticate(user)
-        self.put(api_client, user.studio, "VERIFIED")  # status is ignored
-        assert fake_kafka.pushed == []
-
-    def test_a_studio_edit_without_status_change_sends_nothing(
-        self, api_client, make_studio_user, fake_kafka
-    ):
-        user = make_studio_user("a")
-        api_client.force_authenticate(user)
-        api_client.put(detail(user.studio), BODY, format="json")
+        api_client.force_authenticate(admin)
+        with django_capture_on_commit_callbacks(execute=True):
+            r = api_client.post(reverse(LIST_URL), BODY, format="json")
+        assert r.status_code == 201
         assert fake_kafka.pushed == []

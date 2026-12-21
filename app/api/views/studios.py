@@ -4,7 +4,6 @@ from api.models import Studio, User
 from api.pagination import StandardPagination
 from api.permissions import IsAdminRole, IsStudioUser
 from api.serializers import StudioSerializer
-from api.kafka_producer import KafkaProducerAdapter, StudioVerified
 
 
 class StudioQuerysetMixin:
@@ -42,14 +41,3 @@ class StudioDetailView(StudioQuerysetMixin, RetrieveUpdateAPIView):
     serializer_class = StudioSerializer
     permission_classes = [IsAdminRole | IsStudioUser]
     http_method_names = ["get", "put", "head", "options"]
-
-    def perform_update(self, serializer):
-        studio_was_verified = (
-            serializer.instance.status == Studio.Status.VERIFIED
-        )
-        studio = serializer.save()
-        studio_is_verified = studio.status == Studio.Status.VERIFIED
-        if not studio_was_verified and studio_is_verified:
-            payload = StudioVerified(studio_id=str(studio.pk))
-            KafkaProducerAdapter().push(payload)
-        return studio
