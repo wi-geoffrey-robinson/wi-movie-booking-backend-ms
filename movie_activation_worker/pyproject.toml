@@ -13,6 +13,22 @@ dependencies = [
     "psycopg2==2.9.9",
 ]
 
+[tool.uv]
+# Same as pip's --trusted-host: the private index is plain http.
+allow-insecure-host = ["pypi.workindia.in"]
+
+# Internal packages (wikafkaadapter) live only on the private index.
+# Credentials are NOT stored here. Export them before `uv sync`:
+#   export UV_INDEX_WORKINDIA_USERNAME=...
+#   export UV_INDEX_WORKINDIA_PASSWORD=...
+[[tool.uv.index]]
+name = "workindia"
+url = "http://pypi.workindia.in:8081/simple/"
+explicit = true  # only packages listed in [tool.uv.sources] come from here
+
+[tool.uv.sources]
+wikafkaadapter = { index = "workindia" }
+
 [project.scripts]
 movie-activation-worker = "movie_activation_worker:main"
 
