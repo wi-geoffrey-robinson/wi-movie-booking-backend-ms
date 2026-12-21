@@ -2,21 +2,29 @@ import logging
 from collections import OrderedDict
 from functools import cached_property
 
-from rest_framework.generics import ListAPIView
+from rest_framework.generics import ListCreateAPIView
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.utils.urls import remove_query_param, replace_query_param
 
 from api.cache.movie_base_cache_handler import MovieBaseCacheHandler
 from api.models import Movie
 from api.pagination import StandardPagination
-from api.serializers import MovieFilterSerializer, MovieSerializer
+from api.permissions import IsStudioUser
+from api.serializers import (
+    MovieCreateSerializer,
+    MovieFilterSerializer,
+    MovieSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
 
-class MovieListView(ListAPIView):
+class MovieListView(ListCreateAPIView):
     """
-    Paginated list of active movies, cached per page and filter combination.
+    GET: paginated list of published movies, cached per page and filter combination.
+    POST: a studio account uploads one movie. It is stored as a DRAFT owned by
+    the caller's studio and stays out of the public list.
 
     Query parameters:
         page, page_size            pagination (10 per page; page_size can only lower it)
@@ -33,6 +41,16 @@ class MovieListView(ListAPIView):
     pagination_class = StandardPagination
     DEFAULT_ORDERING = "-release_date"
 
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return MovieCreateSerializer
+        return MovieSerializer
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated(), IsStudioUser()]
+        return super().get_permissions()
+
     @cached_property
     def filters(self) -> dict:
         serializer = MovieFilterSerializer(data=self.request.query_params)
@@ -41,9 +59,9 @@ class MovieListView(ListAPIView):
 
     def get_queryset(self):
         filters = self.filters
-        queryset = Movie.objects.filter(is_active=True).prefetch_related(
-            "actors", "directors"
-        )
+        queryset = Movie.objects.filter(
+            is_active=True, status=Movie.Status.PUBLISHED
+        ).prefetch_related("actors", "directors")
         if "actor" in filters:
             queryset = queryset.filter(actors__id=filters["actor"])
         if "director" in filters:

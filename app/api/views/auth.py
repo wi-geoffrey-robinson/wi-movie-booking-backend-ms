@@ -7,13 +7,25 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from api.serializers import (
+    LoginSerializer,
+    RegisterSerializer,
+    RegisterStudioSerializer,
+    UserSerializer,
+)
 
 
 class RegisterView(CreateAPIView):
     """Create a new user account. Does not log the user in."""
 
     serializer_class = RegisterSerializer
+    permission_classes = [AllowAny]
+
+
+class RegisterStudioView(CreateAPIView):
+    """Create a studio account. The studio starts PENDING until an admin verifies it."""
+
+    serializer_class = RegisterStudioSerializer
     permission_classes = [AllowAny]
 
 

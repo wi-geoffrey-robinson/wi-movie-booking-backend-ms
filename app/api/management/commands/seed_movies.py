@@ -332,6 +332,7 @@ class Command(BaseCommand):
                     "language": language,
                     "genre": genre,
                     "certificate": cert,
+                    "status": Movie.Status.PUBLISHED,
                 },
             )
             created_movies += created

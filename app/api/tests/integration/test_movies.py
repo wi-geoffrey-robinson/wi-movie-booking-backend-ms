@@ -57,6 +57,7 @@ def make_movie(n, **kwargs):
         release_date=datetime.date(2020, 1, 1) + datetime.timedelta(days=n),
         duration_minutes=120,
         language="Hindi",
+        status=Movie.Status.PUBLISHED,
     )
     defaults.update(kwargs)
     return Movie.objects.create(**defaults)

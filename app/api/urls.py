@@ -5,6 +5,11 @@ callback_urls = [path("health/", views.HealthView.as_view(), name="health")]
 
 auth_urls = [
     path("auth/register/", views.RegisterView.as_view(), name="register"),
+    path(
+        "auth/register/studio/",
+        views.RegisterStudioView.as_view(),
+        name="register-studio",
+    ),
     path("auth/login/", views.LoginView.as_view(), name="login"),
     path("auth/logout/", views.LogoutView.as_view(), name="logout"),
 ]

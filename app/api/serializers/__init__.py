@@ -6,8 +6,10 @@ from .login import LoginSerializer  # noqa
 from .movie import MovieSerializer  # noqa
 from .movie_actor import MovieActorSerializer  # noqa
 from .movie_filter import MovieFilterSerializer  # noqa
+from .movie_create import MovieCreateSerializer  # noqa
 from .movie_director import MovieDirectorSerializer  # noqa
 from .register import RegisterSerializer  # noqa
+from .register_studio import RegisterStudioSerializer  # noqa
 from .screen import ScreenSerializer  # noqa
 from .seat import SeatSerializer  # noqa
 from .show import ShowSerializer  # noqa
@@ -22,9 +24,11 @@ __all__ = [
     "LoginSerializer",
     "MovieSerializer",
     "MovieActorSerializer",
+    "MovieCreateSerializer",
     "MovieDirectorSerializer",
     "MovieFilterSerializer",
     "RegisterSerializer",
+    "RegisterStudioSerializer",
     "ScreenSerializer",
     "SeatSerializer",
     "ShowSerializer",

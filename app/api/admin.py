@@ -1,5 +1,8 @@
 from django.contrib import admin  # noqa
 from django.contrib.admin.models import LogEntry
+from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+
+from api.models import Movie, Studio, User
 
 # Register your models here.
 
@@ -33,3 +36,42 @@ class LogEntryAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(User)
+class UserAdmin(DjangoUserAdmin):
+    list_display = ["username", "email", "role", "studio", "is_staff"]
+    list_filter = ["role"]
+    # is_staff / is_superuser follow `role`, so they are shown but not editable.
+    readonly_fields = ["is_staff", "is_superuser"]
+    fieldsets = DjangoUserAdmin.fieldsets + (
+        ("Booking app", {"fields": ("role", "studio")}),
+    )
+    add_fieldsets = DjangoUserAdmin.add_fieldsets + (
+        ("Booking app", {"fields": ("email", "role", "studio")}),
+    )
+
+
+@admin.register(Studio)
+class StudioAdmin(admin.ModelAdmin):
+    list_display = ["name", "status", "contact_email", "created_at"]
+    list_filter = ["status"]
+    search_fields = ["name", "legal_name", "registration_number"]
+    actions = ["verify_studios", "suspend_studios"]
+
+    @admin.action(description="Verify selected studios")
+    def verify_studios(self, request, queryset):
+        updated = queryset.update(status=Studio.Status.VERIFIED)
+        self.message_user(request, f"{updated} studio(s) verified.")
+
+    @admin.action(description="Suspend selected studios")
+    def suspend_studios(self, request, queryset):
+        updated = queryset.update(status=Studio.Status.SUSPENDED)
+        self.message_user(request, f"{updated} studio(s) suspended.")
+
+
+@admin.register(Movie)
+class MovieAdmin(admin.ModelAdmin):
+    list_display = ["title", "status", "studio", "language", "release_date"]
+    list_filter = ["status", "studio", "language"]
+    search_fields = ["title"]
