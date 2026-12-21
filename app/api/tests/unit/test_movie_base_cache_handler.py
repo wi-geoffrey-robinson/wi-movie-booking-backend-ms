@@ -81,8 +81,10 @@ def redis(monkeypatch):
     return fake
 
 
-def put(page, content=None):
-    MovieBaseCacheHandler(page).set_configuration(content or {"page": page})
+def put(page, content=None, filters=None):
+    MovieBaseCacheHandler(page, filters=filters).set_configuration(
+        content or {"page": page}
+    )
 
 
 class TestMovieBaseCacheHandler:
@@ -115,13 +117,13 @@ class TestMovieBaseCacheHandler:
         MovieBaseCacheHandler(7).get_configuration()
         put(7, {"page": 7, "fresh": True})
         assert len(redis.scores) == 50
-        assert redis.scores["20:7"] == 2
+        assert redis.scores["20:all:7"] == 2
 
     def test_expired_page_frees_its_slot(self, redis):
         put(1)
-        del redis.store["movies:list:20:1"]  # simulate TTL expiry
+        del redis.store["movies:list:20:all:1"]  # simulate TTL expiry
         assert MovieBaseCacheHandler(1).get_configuration() is None
-        assert "20:1" not in redis.scores
+        assert "20:all:1" not in redis.scores
 
     def test_invalidate_all_clears_everything(self, redis):
         for page in range(1, 6):
@@ -129,3 +131,68 @@ class TestMovieBaseCacheHandler:
         MovieBaseCacheHandler.invalidate_all()
         assert redis.store == {}
         assert redis.scores == {}
+
+
+class TestFilters:
+    def test_no_filters_use_all_segment(self, redis):
+        put(1)
+        assert "movies:list:20:all:1" in redis.store
+
+    def test_filter_order_and_case_do_not_change_the_key(self):
+        a = MovieBaseCacheHandler.filters_key(
+            {"actor": 5, "language": "Hindi"}
+        )
+        b = MovieBaseCacheHandler.filters_key(
+            {"language": "hindi", "actor": "5"}
+        )
+        assert a == b != "all"
+
+    def test_multi_value_filters_are_order_independent(self):
+        a = MovieBaseCacheHandler.filters_key({"genre": ["drama", "action"]})
+        b = MovieBaseCacheHandler.filters_key({"genre": ["action", "drama"]})
+        assert a == b
+
+    def test_unknown_and_empty_params_are_ignored(self):
+        assert (
+            MovieBaseCacheHandler.filters_key({"foo": "1", "actor": ""})
+            == "all"
+        )
+        assert MovieBaseCacheHandler.filters_key(None) == "all"
+        assert MovieBaseCacheHandler.filters_key({"actor": 5, "foo": 1}) == (
+            MovieBaseCacheHandler.filters_key({"actor": 5})
+        )
+
+    def test_different_filters_get_different_keys(self):
+        assert MovieBaseCacheHandler.filters_key({"actor": 5}) != (
+            MovieBaseCacheHandler.filters_key({"actor": 6})
+        )
+        assert MovieBaseCacheHandler.filters_key({"actor": 5}) != (
+            MovieBaseCacheHandler.filters_key({"director": 5})
+        )
+
+    def test_filtered_page_is_not_served_for_unfiltered_request(self, redis):
+        put(1, {"only": "actor 5"}, filters={"actor": 5})
+        assert MovieBaseCacheHandler(1).get_configuration() is None
+        assert MovieBaseCacheHandler(
+            1, filters={"actor": 5}
+        ).get_configuration() == {"only": "actor 5"}
+
+    def test_limit_of_50_applies_across_all_filters(self, redis):
+        for actor in range(1, 80):
+            put(1, filters={"actor": actor})
+        assert len(redis.scores) == 50
+        assert len(redis.store) == 50
+
+    def test_eviction_deletes_the_filtered_page_data(self, redis):
+        put(1, filters={"actor": 1})  # lowest hits, will be evicted
+        for actor in range(2, 51):
+            put(1, filters={"actor": actor})
+            MovieBaseCacheHandler(
+                1, filters={"actor": actor}
+            ).get_configuration()
+        put(1, filters={"actor": 99})
+        assert (
+            MovieBaseCacheHandler(1, filters={"actor": 1}).get_configuration()
+            is None
+        )
+        assert len(redis.store) == 50
