@@ -7,3 +7,6 @@ class ApiConfig(AppConfig):
 
     def ready(self):
         """INIT"""
+        from api import signals
+
+        signals.connect()

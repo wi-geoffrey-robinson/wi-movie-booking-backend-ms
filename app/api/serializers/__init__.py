@@ -5,6 +5,7 @@ from .director import DirectorSerializer  # noqa
 from .login import LoginSerializer  # noqa
 from .movie import MovieSerializer  # noqa
 from .movie_actor import MovieActorSerializer  # noqa
+from .movie_filter import MovieFilterSerializer  # noqa
 from .movie_director import MovieDirectorSerializer  # noqa
 from .register import RegisterSerializer  # noqa
 from .screen import ScreenSerializer  # noqa
@@ -22,6 +23,7 @@ __all__ = [
     "MovieSerializer",
     "MovieActorSerializer",
     "MovieDirectorSerializer",
+    "MovieFilterSerializer",
     "RegisterSerializer",
     "ScreenSerializer",
     "SeatSerializer",

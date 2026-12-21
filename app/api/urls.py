@@ -9,4 +9,8 @@ auth_urls = [
     path("auth/logout/", views.LogoutView.as_view(), name="logout"),
 ]
 
-urlpatterns = callback_urls + auth_urls
+movie_urls = [
+    path("movies/", views.MovieListView.as_view(), name="movie-list"),
+]
+
+urlpatterns = callback_urls + auth_urls + movie_urls
