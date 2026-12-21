@@ -14,6 +14,12 @@ dependencies = [
 ]
 
 [tool.uv]
+# This is an application (flat scripts: worker.py, kafka_consumer.py), not an
+# installable package. uv installs only the dependencies and skips the build,
+# which would otherwise need src/movie_activation_worker/__init__.py.
+# Run it with:  uv run python worker.py
+package = false
+
 # Same as pip's --trusted-host: the private index is plain http.
 allow-insecure-host = ["pypi.workindia.in"]
 
