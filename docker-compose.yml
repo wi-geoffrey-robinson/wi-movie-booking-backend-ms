@@ -46,6 +46,23 @@ services:
       - KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0
       - KAFKA_AUTO_CREATE_TOPICS_ENABLE=true
 
+  movie-activation-worker:
+    build: ./movie_activation_worker
+    image: "movie-activation-worker:local"
+    container_name: movie-activation-worker
+    restart: always
+    depends_on:
+      - kafka
+      - postgres
+    environment:
+      # Consumes `studio_verified` events and publishes that studio's draft movies.
+      - KAFKA_BOOTSTRAP_SERVER=kafka:9092
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=wiexperimentaldb
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+
 #   mysql:
 #     platform: linux/amd64
 #     image: "472738512112.dkr.ecr.us-east-1.amazonaws.com/data/wi-staging-mysql:default_dataset"
