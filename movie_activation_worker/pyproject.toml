@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "wi-geoffrey-robinson", email = "geoffrey.robinson@workindia.in" }
 ]
-requires-python = "==3.10"
+requires-python = "==3.10.*"
 dependencies = [
     "wikafkaadapter==1.8.0",
     "confluent-kafka==2.4.0",
