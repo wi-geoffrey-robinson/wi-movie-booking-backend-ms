@@ -46,6 +46,18 @@ services:
       - KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0
       - KAFKA_AUTO_CREATE_TOPICS_ENABLE=true
 
+  # Kafka UI: http://localhost:8081
+  kafbat:
+    image: "ghcr.io/kafbat/kafka-ui:latest"
+    restart: always
+    depends_on:
+      - kafka
+    ports:
+      - "8081:8080"
+    environment:
+      - KAFKA_CLUSTERS_0_NAME=local
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka:9092
+
   movie-activation-worker:
     build: ./movie_activation_worker
     image: "movie-activation-worker:local"
